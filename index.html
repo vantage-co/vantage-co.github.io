@@ -45,6 +45,7 @@ summary{cursor:pointer;display:flex;justify-content:space-between;font-weight:60
 #rc{font-size:92px;font-weight:800;line-height:1;letter-spacing:-.04em;text-align:center}
 .timer{font-size:84px;font-weight:800;text-align:center;color:var(--ac2);letter-spacing:-.04em}
 .warn{border-color:var(--ac2)}
+.cam svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 .tile{width:48px;height:48px;border-radius:14px;color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:20px;flex:none}
 .sp{width:64px;height:64px;border-radius:50%;border:6px solid var(--ln);border-top-color:var(--ac);margin:0 auto 24px;animation:sp 1s linear infinite}@keyframes sp{to{transform:rotate(360deg)}}
 .opts{display:grid;gap:10px}.opt{background:var(--cd);color:var(--ink);border:1px solid var(--ln);text-align:left;padding:16px;font-weight:600;font-size:17px}.opt.on{border-color:var(--ac);box-shadow:0 0 0 2px var(--ac)}
@@ -55,7 +56,8 @@ summary{cursor:pointer;display:flex;justify-content:space-between;font-weight:60
 <section id="ses" hidden>
  <div class="row"><div><h1 id="sn" style="font-size:24px"></h1><p class="mu" id="ss"></p></div><button class="ghost" id="quit">End</button></div>
  <div id="wk">
-  <div class="cam"><video id="v" playsinline muted></video><canvas id="ov" width="320" height="240"></canvas></div>
+  <div id="cg" class="card" style="margin:12px 0 0"></div>
+  <div class="cam"><video id="v" playsinline muted></video><canvas id="ov" width="320" height="240"></canvas><svg id="gd" viewBox="0 0 320 240" aria-hidden="true"><rect x="80" y="8" width="160" height="224" rx="14" fill="none" stroke="#fff" stroke-opacity=".75" stroke-width="3" stroke-dasharray="10 8"/><g fill="none" stroke="#fff" stroke-opacity=".45" stroke-width="4" stroke-linecap="round"><circle cx="160" cy="42" r="15"/><path d="M160 57v62M132 76h56M160 119l-22 84M160 119l22 84"/></g><text x="160" y="226" text-anchor="middle" fill="#fff" font-size="12" font-weight="600">Fit your whole body in the box</text></svg></div>
   <p class="mu" id="cs" style="text-align:center"></p>
   <div id="rc">0</div>
   <p id="fs" style="text-align:center;font-weight:600;min-height:26px;margin:6px 0 16px"></p>
@@ -408,8 +410,8 @@ const W=64,H=48,cv=document.createElement('canvas');cv.width=W;cv.height=H;const
 function startSess(){const d=S.plan[wd()];Q=[];d.ex.forEach(e=>{for(let k=1;k<=e.s;k++)Q.push({e,k,last:k==e.s})});qi=0;ST={reps:0,fs:[],name:d.name};$('#ses').hidden=false;cam();work()}
 async function cam(){try{stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:320,height:240},audio:false});const v=$('#v');v.srcObject=stream;await v.play();$('#cs').textContent='Camera on. Keep your whole body in frame.';loop();poseLoad()}catch(e){$('#cs').textContent='Camera unavailable here. Tap “Add 1 rep” to count by hand.'}}
 function reset(){reps=0;sm=null;dir=0;ext=0;pk=0;amps=[];gaps=[];lastT=0;fcur=null;$('#rc').textContent=0;$('#fs').textContent=''}
-function work(){reset();const q=Q[qi];$('#wk').hidden=false;$('#rs').hidden=true;$('#sn').textContent=q.e.n;$('#ss').textContent='Set '+q.k+' of '+q.e.s+', target '+q.e.r+' reps'}
-function loop(t){if(!stream)return;raf=requestAnimationFrame(loop);if(t-lastF<66)return;lastF=t;if(POSE&&poseStep(t))return;
+function work(){reset();const q=Q[qi];$('#wk').hidden=false;$('#rs').hidden=true;$('#sn').textContent=q.e.n;$('#ss').textContent='Set '+q.k+' of '+q.e.s+', target '+q.e.r+' reps';camCard(q);GT=performance.now();$('#gd').style.display=''}
+function loop(t){if(!stream)return;raf=requestAnimationFrame(loop);if(t-lastF<66)return;lastF=t;if(!POSE&&t-GT>7000)$('#gd').style.display='none';if(POSE&&poseStep(t))return;
  const v=$('#v');cx.drawImage(v,0,0,W,H);const d=cx.getImageData(0,0,W,H).data,g=new Uint8Array(W*H);let n=0,sy=0,sx=0;
  ov.clearRect(0,0,320,240);
  for(let i=0;i<W*H;i++){g[i]=(d[i*4]+d[i*4+1]+d[i*4+2])/3;if(prev&&Math.abs(g[i]-prev[i])>24){n++;sy+=(i/W|0);sx+=i%W}}
@@ -425,9 +427,9 @@ function feed(y,t){sm=sm==null?y:sm*.6+y*.4;const A=2.5;
 function sd(a){const m=a.reduce((x,y)=>x+y,0)/a.length;return[m,Math.sqrt(a.reduce((x,y)=>x+(y-m)**2,0)/a.length)]}
 function addRep(t,amp){if(t-lastT<700)return;const gap=lastT?t-lastT:0;lastT=t;reps++;$('#rc').textContent=reps;amps.push(amp);if(gap)gaps.push(gap);
  let msg='Keep going',sc=null;
- if(amps.length>=3&&gaps.length>=2){const[ma,sa]=sd(amps),[mg,sg]=sd(gaps);sc=Math.round(Math.max(0,Math.min(100,100*(1-(sa/ma+sg/mg)/1.2))));fcur=sc;
-  msg=amp<ma*.7?'Last rep was short. Use your full range.':gap&&gap<mg*.6?'Too fast. Control the movement.':sc>=80?'Smooth and even.':'Keep depth and tempo even.'}
- const pt=poseTip();if(pt)msg=pt;$('#fs').textContent=(sc!=null?'Form '+sc+'%: ':'')+msg;if(navigator.vibrate&&reps==tgt(Q[qi].e.r))try{navigator.vibrate(120)}catch(e){}}
+ if(amps.length>=3&&gaps.length>=2){const[ma,sa]=sd(amps),[mg,sg]=sd(gaps);sc=Math.round(Math.max(35,100-Math.min(55,Math.max(0,sa/ma-.1)*140+Math.max(0,sg/mg-.25)*60)-(POSE?romPen():0)));fcur=sc;
+  msg=amp<ma*.7?'Last rep was short. Use your full range.':gap&&gap<mg*.6?'Too fast. Control the movement.':sc>=90?'Great form.':sc>=75?'Smooth and even.':'Keep depth and tempo even.'}
+ const pt=poseTip();if(pt)msg=pt;$('#fs').textContent=(sc!=null?'Form '+sc+'%: ':'')+msg;$('#fs').style.color=sc==null?'':sc>=80?'var(--ok)':sc>=60?'var(--ink)':'var(--ac2)';if(navigator.vibrate&&reps==tgt(Q[qi].e.r))try{navigator.vibrate(120)}catch(e){}}
 $('#plus').onclick=()=>{reps++;$('#rc').textContent=reps};
 $('#fin').onclick=()=>{ST.reps+=reps;if(fcur!=null)ST.fs.push(fcur);if(qi>=Q.length-1)return end();rest(Q[qi].last?240:120)};
 function rest(s){$('#wk').hidden=true;$('#rs').hidden=false;const nx=Q[qi+1];$('#nx').textContent='Next: '+nx.e.n+', set '+nx.k+' of '+nx.e.s;
@@ -488,19 +490,45 @@ let POSE=null,plo=999,phi=0,ang=0;
 async function poseLoad(){if(POSE)return;try{const B='https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/',m=await import(B+'vision_bundle.mjs'),fs=await m.FilesetResolver.forVisionTasks(B+'wasm');
  POSE=await m.PoseLandmarker.createFromOptions(fs,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',delegate:'GPU'},runningMode:'VIDEO',numPoses:1});
  $('#cs').textContent='Skeleton tracking on. Keep your whole body in frame.'}catch(e){POSE=null}}
+let side=null,swc=0,okN=0,bad=0,pL=999,pR=999,GT=0;
+function jangle(L,[a,b,c]){const A=L[a],B=L[b],C=L[c],x=Math.abs(Math.atan2(C.y-B.y,C.x-B.x)-Math.atan2(A.y-B.y,A.x-B.x))*180/Math.PI;return x>180?360-x:x}
+function romPen(){const q=Q[qi].e.m,lo=plo,hi=phi;if(lo>=999)return 0;let p=0;
+ if(q=='legs'||q=='glutes')p+=Math.max(0,Math.min(20,(lo-105)*.8));
+ else if(q=='chest'||q=='arms'||q=='back')p+=Math.max(0,Math.min(15,(lo-95)*.6));
+ if(hi<145)p+=Math.min(12,(145-hi)*.4);return p}
+function camInfo(e){const n=e.n.toLowerCase(),m=e.m;
+ if(/push-?up|dip/.test(n))return{v:'side',t:'Stand or lie side-on to the phone. Put it on the floor or a chair about 2 m (6 ft) away at hip height, upright and steady.'};
+ if(m=='chest')return{v:'front',t:'Put the phone at your feet end, about 2 m (6 ft) away, facing you, so both arms are in view. A 45\u00b0 angle also works.'};
+ if(m=='shoulders'||m=='arms'||/pull-?up|pulldown|lat/.test(n))return{v:'front',t:'Face the phone so both arms are in view. Put it about 2 m (6 ft) away at chest height, upright and steady.'};
+ return{v:'side',t:'Stand side-on to the phone. Put it about 2 m (6 ft) away at hip height, upright and steady.'}}
+function camCard(q,open){const el=$('#cg'),i=camInfo(q.e),fr=i.v=='front';if(open===undefined)open=q.k==1;
+ if(!open){el.className='';el.innerHTML=`<button class='ghost' id='cgb' style='width:100%'>Camera setup tips</button>`;$('#cgb').onclick=()=>camCard(q,true);return}
+ el.className='card';
+ el.innerHTML=`<div class='row' style='gap:12px;align-items:center'><svg viewBox='0 0 140 110' width='130' height='102' aria-hidden='true' style='flex:none'><path d='M70 100L22 30M70 100L118 30' stroke='var(--ac2)' stroke-width='2' stroke-dasharray='4 4' fill='none'/><rect x='58' y='92' width='24' height='14' rx='4' fill='var(--ink)'/><ellipse cx='70' cy='40' rx='${fr?22:9}' ry='${fr?9:22}' fill='var(--ac)'/>${fr?`<path d='M70 66v14m-5-5l5 5 5-5' stroke='var(--ac)' stroke-width='3' fill='none' stroke-linecap='round'/>`:`<path d='M92 40h18m-5-5l5 5-5 5' stroke='var(--ac)' stroke-width='3' fill='none' stroke-linecap='round'/>`}<text x='78' y='88' font-size='11' fill='var(--mu)'>2 m</text></svg><div><b>${fr?'Camera in front of you':'Camera at your side'}</b><p class='mu' style='margin:4px 0 0'>${i.t}</p></div></div><ul class='mu' style='margin:10px 0 0 18px'><li>Whole body in frame, head to feet</li><li>Good light on you, plain background</li></ul><button class='pri' id='cgb' style='width:100%;margin-top:10px'>Got it</button>`;
+ $('#cgb').onclick=()=>camCard(q,false)}
 function poseStep(t){const v=$('#v');if(!v.videoWidth)return true;
- const r=POSE.detectForVideo(v,performance.now()),L=r.landmarks&&r.landmarks[0];ov.clearRect(0,0,320,240);if(!L)return true;
- const q=Q[qi].e.m,J={legs:[23,25,27],glutes:[23,25,27],chest:[11,13,15],arms:[11,13,15],back:[11,13,15],shoulders:[23,11,13],core:[11,23,25]}[q]||[11,13,15],
- vs=a=>a.reduce((x,i)=>x+(L[i].visibility||0),0),R=J.map(i=>i+1),S2=vs(R)>vs(J)?R:J,[A,B,C]=S2.map(i=>L[i]);
- ang=Math.abs(Math.atan2(C.y-B.y,C.x-B.x)-Math.atan2(A.y-B.y,A.x-B.x))*180/Math.PI;if(ang>180)ang=360-ang;
+ const r=POSE.detectForVideo(v,performance.now()),L=r.landmarks&&r.landmarks[0];ov.clearRect(0,0,320,240);
+ if(!L){bad++;okN=0;if(bad>10)$('#gd').style.display='';$('#cs').textContent='Step into view so the camera can see your whole body.';return true}
+ const q=Q[qi].e.m,J={legs:[23,25,27],glutes:[23,25,27],chest:[11,13,15],arms:[11,13,15],back:[11,13,15],shoulders:[23,11,13],core:[11,23,25]}[q]||[11,13,15],R=J.map(i=>i+1),
+ vs=a=>a.reduce((x,i)=>x+(L[i].visibility||0),0)/a.length,vl=vs(J),vr=vs(R),
+ need={legs:[11,12,23,24,25,26,27,28],glutes:[11,12,23,24,25,26,27,28],core:[11,12,23,24,25,26]}[q]||[11,12,13,14,15,16,23,24],
+ inFrame=need.every(i=>(L[i].visibility||0)>.5&&L[i].x>.02&&L[i].x<.98&&L[i].y>.02&&L[i].y<.98);
+ if(inFrame){okN++;bad=0}else{bad++;okN=0}
+ if(okN>15)$('#gd').style.display='none';else if(bad>10)$('#gd').style.display='';
  ov.lineCap='round';ov.strokeStyle='rgba(255,255,255,.6)';ov.lineWidth=3;
  [[11,12],[11,13],[13,15],[12,14],[14,16],[11,23],[12,24],[23,24],[23,25],[25,27],[24,26],[26,28]].forEach(([i,j])=>{if((L[i].visibility||0)>.4&&(L[j].visibility||0)>.4){ov.beginPath();ov.moveTo(L[i].x*320,L[i].y*240);ov.lineTo(L[j].x*320,L[j].y*240);ov.stroke()}});
  ov.fillStyle='rgba(255,255,255,.85)';[11,12,13,14,15,16,23,24,25,26,27,28].forEach(i=>{if((L[i].visibility||0)>.4){ov.beginPath();ov.arc(L[i].x*320,L[i].y*240,4,0,7);ov.fill()}});
- ov.strokeStyle='#FF8A3D';ov.fillStyle='#fff';ov.lineWidth=5;ov.beginPath();ov.moveTo(A.x*320,A.y*240);ov.lineTo(B.x*320,B.y*240);ov.lineTo(C.x*320,C.y*240);ov.stroke();
- [A,B,C].forEach(p=>{ov.beginPath();ov.arc(p.x*320,p.y*240,6,0,7);ov.fill()});
- if(vs(S2)>1.5){plo=Math.min(plo,ang);phi=Math.max(phi,ang);feed(ang/8,t);$('#cs').textContent='Tracking joint angle: '+Math.round(ang)+'\u00b0'}else $('#cs').textContent='Step back so your whole body is in frame.';
+ const both=vl>.5&&vr>.5;let use;
+ if(both)use=[J,R];else{const want=vr>vl?1:0;if(side==null)side=want;else if(want!=side){if(++swc>20){side=want;swc=0}}else swc=0;use=[side?R:J]}
+ const aa=use.map(sj=>jangle(L,sj)),raw=aa.reduce((x,y)=>x+y,0)/aa.length;ang=ang?ang*.6+raw*.4:raw;
+ if(both){pL=Math.min(pL,aa[0]);pR=Math.min(pR,aa[1])}
+ ov.strokeStyle='#FF8A3D';ov.fillStyle='#fff';ov.lineWidth=5;
+ use.forEach(([a,b,c])=>{ov.beginPath();ov.moveTo(L[a].x*320,L[a].y*240);ov.lineTo(L[b].x*320,L[b].y*240);ov.lineTo(L[c].x*320,L[c].y*240);ov.stroke();[a,b,c].forEach(i=>{ov.beginPath();ov.arc(L[i].x*320,L[i].y*240,6,0,7);ov.fill()})});
+ if((both?Math.min(vl,vr):Math.max(vl,vr))>.5){plo=Math.min(plo,ang);phi=Math.max(phi,ang);feed(ang/8,t)}
+ $('#cs').textContent=inFrame?'Tracking '+(both?'both sides':'one side')+': '+Math.round(ang)+'\u00b0':'Step back until your whole body is in view.';
  return true}
-function poseTip(){const q=Q[qi].e.m,lo=Math.round(plo),hi=Math.round(phi);plo=999;phi=0;if(!POSE||lo>=999)return'';
+function poseTip(){const q=Q[qi].e.m,lo=Math.round(plo),hi=Math.round(phi),dl=pL,dr=pR;plo=999;phi=0;pL=pR=999;if(!POSE||lo>=999)return'';
+ if(dl<999&&dr<999&&Math.abs(dl-dr)>22)return'One side is lower than the other. Keep both sides even.';
  if((q=='legs'||q=='glutes')&&lo>110)return'Go deeper. Your knee only bent to '+lo+'\u00b0.';
  if((q=='chest'||q=='arms')&&lo>100&&hi>150)return'Lower further. Your elbows only bent to '+lo+'\u00b0.';
  if(hi<150&&(q=='legs'||q=='chest'||q=='back'))return'Finish each rep. Straighten fully at the top ('+hi+'\u00b0).';return''}
