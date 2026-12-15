@@ -117,8 +117,8 @@ function analyse(p){
  const fat=G.f||Math.round(target*.25/9);return{bmr:Math.round(bmr),tdee,target,protein,fat,carbs:G.c||Math.max(0,Math.round((target-protein*4-fat*9)/4)),wk,v,bmi:(p.w/((p.h/100)**2)).toFixed(1)}}
 function buildPlan(p){
  const pri=[...new Set([...PRI[p.phys],...(p.foc||[])])],plan=Array(7).fill(null),cnt={},cap={30:5,45:6,60:8,75:10}[p.len]||8;
- SLOT[p.days].forEach((slot,i)=>{
-  const [name,ms]=SPL[p.days][i],full=ms==FULL,list=[];
+ const nd=Math.max(3,Math.min(p.days,7-(p.busy||[]).length));slotsFor(Math.min(p.days,7-(p.busy||[]).length),p.busy).forEach((slot,i)=>{
+  const [name,ms]=SPL[nd][i],full=ms==FULL,list=[];
   ms.forEach(m=>{const ip=pri.includes(m),n=full?(ip?2:1):(ip?3:2),off=cnt[m]=(cnt[m]||0)+1;
    const pool=pickPool(m,p);for(let k=0;k<Math.min(n,pool.length);k++)list.push({n:pool[(off+k)%pool.length][0],m,s:Math.max(2,Math.min(5,(p.exp=='adv'?4:3)+(ip?1:0)-(p.sl=='low'?1:0))),r:p.a<18&&p.goal=='strength'?'8-12':REPS[p.goal]})});
   const ex=fit(list,p.len||60);
@@ -360,17 +360,47 @@ function stats(){const hm=P.h/100,bmi=P.w/hm/hm,lo=Math.round(18.5*hm*hm),hi=Mat
  $('#app').innerHTML=`<h1>Your health snapshot</h1><div class='card' style='margin-top:14px'><p class='mu'>Body mass index</p><div class='row'><b style='font-size:44px;letter-spacing:-.03em'>${bmi.toFixed(1)}</b><b>${ad?cat:'Under 18'}</b></div>${ad?`<div style='position:relative;height:10px;border-radius:5px;margin:14px 0;background:linear-gradient(90deg,#4aa3ff 14%,var(--ok) 14% 40%,var(--ac2) 40% 60%,#e5484d 60%)'><i style='position:absolute;left:${pos}%;top:-5px;width:6px;height:20px;border-radius:3px;background:var(--ink)'></i></div>`:''}<p class='mu'>${ad?'BMI cannot tell muscle from fat, so athletic people can read high.':'For under 18s BMI is judged against age and sex percentiles, so treat it as a rough guide only.'}</p></div><div class='grid'>${ad?`<div class='card stat'><span class='mu'>Healthy weight</span><b>${lo} to ${hi}</b><span class='mu'>kg for your height</span></div>`:''}<div class='card stat'><span class='mu'>Resting energy</span><b>${bmr}</b><span class='mu'>kcal a day</span></div>${tg?`<div class='card stat'><span class='mu'>Your target</span><b>${P.tw} kg</b><span class='mu'>${tg}</span></div>`:''}<div class='card stat'><span class='mu'>Weight now</span><b>${P.w} kg</b><span class='mu'>${P.h} cm tall</span></div></div><button class='pri' id='go' style='width:100%;margin-top:6px'>Continue</button>`;
  $('#go').onclick=()=>{OB.i++;ask()}}
 function rebuild(first){load(first?['Reading your body stats','Setting your calorie and protein targets','Matching exercises to your equipment','Applying your injury limits','Balancing your week for recovery']:['Updating your plan','Rebalancing weekly volume','Rechecking recovery time'],reveal)}
-function reveal(){PL=buildPlan(P);const a=analyse(P);
- $('#app').innerHTML=`<h1>Your plan is ready</h1><p class='mu' style='margin:6px 0 14px'>Built around ${PHN[P.phys].toLowerCase()}, ${P.days} days a week, about ${P.len} minutes a session.</p><div class='grid'><div class='card stat'><span class='mu'>Daily calories</span><b>${a.target}</b><span class='mu'>kcal</span></div><div class='card stat'><span class='mu'>Daily protein</span><b>${a.protein} g</b><span class='mu'>${a.carbs} g carbs, ${a.fat} g fat</span></div></div><div class='card'>${PL.map((d,i)=>`<details><summary><span>${DAYS[i]}</span><span class='${d?'':'mu'}'>${d?d.name:'Rest'}</span></summary>${d?d.ex.map(e=>`<div class='ex'><span>${e.n}</span><span class='mu'>${e.s} × ${e.r}</span></div>`).join(''):''}</details>`).join('')}</div><div class='card'><b>Are you happy with this plan?</b><button class='pri' id='yes' style='width:100%;margin-top:12px'>Yes, let’s go</button><button class='ghost' id='chg' style='width:100%;margin-top:8px'>I want to change something</button><button class='ghost' id='own' style='width:100%;margin-top:8px'>I’d rather use my own current plan</button><div id='tw' hidden>${[['fewer','Fewer training days'],['more','More training days'],['short','Shorter sessions'],['long','Longer sessions'],['foc','Different focus muscles'],['eq','Different equipment'],['redo','Start the questions again']].map(([k,l])=>`<button class='ghost' data-w='${k}' style='width:100%;margin-top:8px'>${l}</button>`).join('')}</div></div>`;
- $('#chg').onclick=()=>{$('#tw').hidden=!$('#tw').hidden};
- $('#own').onclick=()=>{S.p=P;S.plan=PL;S.imp=false;if(!S.wl.length)S.wl.push({d:iso(),w:P.w});save();tab='imp';render()};
- $('#tw').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.w;
-  if(k=='fewer')P.days=Math.max(3,P.days-1);if(k=='more')P.days=Math.min(6,P.days+1);if(k=='short')P.len=Math.max(30,P.len-15);if(k=='long')P.len=Math.min(75,P.len+15);
-  if(k=='foc'||k=='eq'){OB.i=QS.findIndex(x=>x.k==k);OB.ret=1;return ask()}
-  if(k=='redo'){OB.i=0;OB.ret=0;return ask()}
-  rebuild(0)});
- $('#yes').onclick=()=>{S.p=P;S.plan=PL;S.imp=false;if(!S.wl.length)S.wl.push({d:iso(),w:P.w});save();tab='home';render();scrollTo(0,0)}}
-function setup(){P=Object.assign({sex:'m',a:'',h:'',w:'',tw:'',kcal:'',goal:'bulk',phys:'athletic',foc:[],exp:'int',days:4,len:60,eq:'home',eqp:[],job:'desk',sl:'ok',car:'walk',inj:[]},S.p||{});['foc','eqp','inj'].forEach(k=>P[k]=[...(P[k]||[])]);OB={i:0,ret:0};
+let NFS=null,ADI=-1,ADM='chest',EDITING=0,NFN='';
+function slotsFor(d,busy){busy=busy||[];const std={1:[0],2:[0,3],...SLOT}[d];if(std&&!std.some(x=>busy.includes(x)))return std;
+ const free=[0,1,2,3,4,5,6].filter(x=>!busy.includes(x));d=Math.min(d,free.length);if(d<=0)return[];
+ return Array.from({length:d},(_,k)=>free[d==1?0:Math.round(k*(free.length-1)/(d-1))])}
+function remapPlan(plan,busy){const out=Array(7).fill(null),mv=[];
+ plan.forEach((d,i)=>{if(!d)return;if(busy.includes(i))mv.push([i,d]);else out[i]=d});
+ mv.forEach(([i,d])=>{let b=-1,bd=99;for(let j=0;j<7;j++){if(busy.includes(j)||out[j])continue;const x=Math.abs(j-i)+(j<i?.5:0);if(x<bd){bd=x;b=j}}
+  if(b>=0)out[b]=d;else{const st=x=>x.ex.reduce((a,e)=>a+e.s,0),k=out.reduce((m,x,j)=>x&&(m<0||st(x)<st(out[m]))?j:m,-1);if(k>=0){d.ex.forEach(e=>{if(!out[k].ex.some(f=>f.n.toLowerCase()==e.n.toLowerCase()))out[k].ex.push(e)});out[k].name=(out[k].name+' + '+d.name).slice(0,40)}}});return out}
+function reveal(keep){if(!keep){PL=buildPlan(P);NFS=null}if(!NFS)NFS=(P.busy||[]).slice();
+ const a=analyse(P),nT=PL.filter(Boolean).length,busy=P.busy||[],dr=P.a<18&&P.goal=='strength'?'8-12':REPS[P.goal]||'8-12',DSH=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+ const addPanel=(i,d)=>{const have=d.ex.map(e=>e.n.toLowerCase()),o=pickPool(ADM,P).filter(x=>!have.includes(x[0].toLowerCase()));
+  return `<div style='margin-top:10px;padding-top:10px;border-top:1px solid var(--ln)'><div class='chips'>${MS.map(([k,l])=>`<button data-pm='${k}' class='${ADM==k?'on':''}'>${l}</button>`).join('')}</div>${o.map(x=>`<button class='ghost' data-pk='${i},${esc(x[0])}' style='width:100%;margin-top:6px;text-align:left'>+ ${esc(x[0])}</button>`).join('')||"<p class='mu'>No more exercises for this muscle with your equipment. Type your own below.</p>"}<div class='row' style='gap:8px;margin-top:10px'><input id='cx' placeholder='Or type your own exercise' style='margin:0'><button class='pri' data-pc='${i}'>Add</button></div></div>`};
+ const dayCard=(d,i)=>{if(busy.includes(i))return `<div class='card' style='opacity:.65'><div class='row'><b>${DAYS[i]}</b><span class='mu'>Not free</span></div></div>`;
+  if(!d)return `<div class='card'><div class='row'><b>${DAYS[i]}</b><span class='mu'>Rest</span></div><button class='ghost' data-aw='${i}' style='width:100%;margin-top:8px'>Add a workout on this day</button></div>`;
+  return `<div class='card'><b>${DAYS[i]}</b><input data-dn='${i}' value='${esc(d.name)}' aria-label='Workout name' style='margin:6px 0 4px;font-weight:600'>${d.ex.map((e,j)=>`<div style='padding:8px 0;border-top:1px dashed var(--ln)'><div class='row' style='gap:8px'><b style='font-size:15px;overflow-wrap:anywhere'>${esc(e.n)}</b><button class='ghost' data-rm2='${i},${j}' aria-label='Remove ${esc(e.n)}' style='padding:6px 12px'>\u2715</button></div><div class='row' style='justify-content:flex-start;gap:8px;margin-top:6px'><span class='mu'>Sets</span><button class='ghost' data-sp='${i},${j},-1' style='padding:6px 12px'>\u2212</button><b>${e.s}</b><button class='ghost' data-sp='${i},${j},1' style='padding:6px 12px'>+</button><span class='mu' style='margin-left:8px'>Reps</span><input data-rp='${i},${j}' value='${esc(e.r)}' aria-label='Reps' style='width:72px;margin:0;padding:8px'></div></div>`).join('')}<button class='ghost' data-ax='${i}' style='width:100%;margin-top:8px'>${ADI==i?'Close':'Add exercise'}</button>${ADI==i?addPanel(i,d):''}</div>`};
+ $('#app').innerHTML=`<h1>${EDITING?'Edit your plan':'Your plan is ready'}</h1><p class='mu' style='margin:6px 0 14px'>Built around ${PHN[P.phys].toLowerCase()}, ${nT} days a week, about ${P.len} minutes a session.${nT<P.days?' You only have '+nT+' free day'+(nT>1?'s':'')+', so the plan uses '+nT+'.':''}</p><div class='grid'><div class='card stat'><span class='mu'>Daily calories</span><b>${a.target}</b><span class='mu'>kcal</span></div><div class='card stat'><span class='mu'>Daily protein</span><b>${a.protein} g</b><span class='mu'>${a.carbs} g carbs, ${a.fat} g fat</span></div></div>
+ <div class='card'><b>Which days are you free?</b><p class='mu' style='margin:6px 0 10px'>Tick the days you can\u2019t train. Your workouts move to days you are free, and keep any changes you make below.</p><div class='chips' style='flex-wrap:wrap'>${DSH.map((n,i)=>`<button data-nf='${i}' aria-pressed='${NFS.includes(i)}' class='${NFS.includes(i)?'on':''}' style='${NFS.includes(i)?'background:var(--ac2);border-color:var(--ac2);color:var(--on)':''}'>${NFS.includes(i)?'\u2715 ':''}${n}</button>`).join('')}</div><button class='pri' id='nfb' style='width:100%;margin-top:8px'>I\u2019m not free on these days${NFS.length?' ('+NFS.length+')':''}</button><p class='mu' id='nfm' style='margin-top:6px'>${NFN}</p></div>
+ <h2>Your week</h2>${PL.map(dayCard).join('')}
+ <div class='card'><b>${EDITING?'Save your changes?':'Are you happy with this plan?'}</b><button class='pri' id='yes' style='width:100%;margin-top:12px'>${EDITING?'Save changes':'Yes, let\u2019s go'}</button>${EDITING?`<button class='ghost' id='cx2' style='width:100%;margin-top:8px'>Cancel</button>`:`<button class='ghost' id='chg' style='width:100%;margin-top:8px'>I want to change something else</button><button class='ghost' id='own' style='width:100%;margin-top:8px'>I\u2019d rather use my own current plan</button><div id='tw' hidden><p class='mu' style='margin-top:10px'>These rebuild the plan from scratch and clear your edits above.</p>${[['fewer','Fewer training days'],['more','More training days'],['short','Shorter sessions'],['long','Longer sessions'],['foc','Different focus muscles'],['eq','Different equipment'],['redo','Start the questions again']].map(([k,l])=>`<button class='ghost' data-w='${k}' style='width:100%;margin-top:8px'>${l}</button>`).join('')}</div>`}</div>`;
+ const q=(sel,f)=>document.querySelectorAll(sel).forEach(f),pr=v=>v.split(',').map(x=>isNaN(x)?x:+x);
+ q('[data-nf]',b=>b.onclick=()=>{const k=+b.dataset.nf,i=NFS.indexOf(k);if(i>=0)NFS.splice(i,1);else NFS.push(k);reveal(1)});
+ $('#nfb').onclick=()=>{if(NFS.length>=7)return $('#nfm').textContent='Leave at least one day free.';P.busy=NFS.slice();PL=remapPlan(PL,P.busy);ADI=-1;const lg=PL.filter(d=>d&&est(d.ex)>P.len*1.25).length;NFN=lg?(lg>1?lg+' days are':'1 day is')+' now longer than your '+P.len+' minute sessions because workouts were combined. Remove exercises below to shorten '+(lg>1?'them':'it')+'.':'Plan updated.';reveal(1);NFN=''};
+ q('[data-aw]',b=>b.onclick=()=>{const i=+b.dataset.aw;PL[i]={name:'Custom workout',ex:[]};ADI=i;reveal(1)});
+ q('[data-ax]',b=>b.onclick=()=>{const i=+b.dataset.ax;ADI=ADI==i?-1:i;reveal(1)});
+ q('[data-pm]',b=>b.onclick=()=>{ADM=b.dataset.pm;reveal(1)});
+ q('[data-pk]',b=>b.onclick=()=>{const v=b.dataset.pk,c=v.indexOf(','),i=+v.slice(0,c);PL[i].ex.push({n:v.slice(c+1),m:ADM,s:3,r:dr});reveal(1)});
+ q('[data-pc]',b=>b.onclick=()=>{const n=$('#cx').value.trim(),i=+b.dataset.pc;if(n)PL[i].ex.push({n:n.slice(0,60),m:ADM,s:3,r:dr});reveal(1)});
+ q('[data-sp]',b=>b.onclick=()=>{const[i,j,d]=pr(b.dataset.sp),e=PL[i].ex[j];e.s=Math.max(1,Math.min(10,e.s+d));reveal(1)});
+ q('[data-rm2]',b=>b.onclick=()=>{const[i,j]=pr(b.dataset.rm2);PL[i].ex.splice(j,1);if(!PL[i].ex.length){PL[i]=null;if(ADI==i)ADI=-1}reveal(1)});
+ q('[data-rp]',b=>b.onchange=()=>{const[i,j]=pr(b.dataset.rp);if(b.value.trim())PL[i].ex[j].r=b.value.trim().slice(0,12)});
+ q('[data-dn]',b=>b.onchange=()=>{PL[+b.dataset.dn].name=b.value.trim().slice(0,40)||'Workout'});
+ if(EDITING)$('#cx2').onclick=()=>{EDITING=0;tab='plan';render();scrollTo(0,0)};
+ else{$('#chg').onclick=()=>{$('#tw').hidden=!$('#tw').hidden};
+  $('#own').onclick=()=>{S.p=P;S.plan=PL;S.imp=false;if(!S.wl.length)S.wl.push({d:iso(),w:P.w});save();tab='imp';render()};
+  $('#tw').querySelectorAll('button').forEach(b=>b.onclick=()=>{const k=b.dataset.w;
+   if(k=='fewer')P.days=Math.max(3,P.days-1);if(k=='more')P.days=Math.min(6,P.days+1);if(k=='short')P.len=Math.max(30,P.len-15);if(k=='long')P.len=Math.min(75,P.len+15);
+   if(k=='foc'||k=='eq'){OB.i=QS.findIndex(x=>x.k==k);OB.ret=1;return ask()}
+   if(k=='redo'){OB.i=0;OB.ret=0;return ask()}
+   rebuild(0)})}
+ $('#yes').onclick=()=>{S.p=P;S.plan=PL;if(!EDITING)S.imp=false;if(!S.wl.length)S.wl.push({d:iso(),w:P.w});save();const ed=EDITING;EDITING=0;tab=ed?'plan':'home';render();scrollTo(0,0)}}
+function setup(){EDITING=0;P=Object.assign({sex:'m',a:'',h:'',w:'',tw:'',kcal:'',goal:'bulk',phys:'athletic',foc:[],exp:'int',days:4,len:60,eq:'home',eqp:[],job:'desk',sl:'ok',car:'walk',inj:[]},S.p||{});['foc','eqp','inj'].forEach(k=>P[k]=[...(P[k]||[])]);OB={i:0,ret:0};
  if(S.p)return ask();
  const acct=CFG.firebase.apiKey&&!(FB&&FB.user);
  $('#app').innerHTML=`<div style='padding-top:8vh;text-align:center'><h1 style='font-size:44px'>Vantage</h1><p class='mu' style='margin:12px 0 24px'>Your personal training and nutrition guide. Answer a few quick questions, one at a time, and we\u2019ll build a plan that fits you.</p>${acct?`<div class='card' style='text-align:left'><b>Save your progress with an account</b><p class='mu' style='margin:6px 0 12px'>An account keeps your plan, food log and workouts online, so they follow you to any phone or computer. It only needs an email and a password.</p><button class='pri' id='wc' style='width:100%'>Create an account</button><button class='ghost' id='wl' style='width:100%;margin-top:8px'>Log in</button></div><button class='ghost' id='st' style='width:100%'>Continue without an account</button><p class='mu' style='margin-top:8px'>Without an account, your data stays on this device only.</p>`:`<button class='pri' id='st' style='width:100%;font-size:18px;padding:16px'>Let\u2019s start</button>`}</div>`;
@@ -384,7 +414,7 @@ function fit(ex,min){ex=ex.map(e=>({...e}));let g=80;
   if(ex[k].s>2){ex[k].s--;continue}
   if(ex.length>1)ex.pop();else break}
  return ex}
-function adapt(orig,d,m){const sets=x=>x.ex.reduce((a,e)=>a+e.s,0);
+function adapt(orig,d,m,busy){const sets=x=>x.ex.reduce((a,e)=>a+e.s,0);
  let days=orig.filter(Boolean).map(x=>({name:x.name,ex:x.ex.map(e=>({...e}))}));
  while(days.length>d&&days.length>1){
   const xi=days.reduce((b,y,i)=>sets(y)<sets(days[b])?i:b,0),x=days.splice(xi,1)[0],ov=y=>x.ex.filter(e=>y.ex.some(f=>f.m==e.m)).length,
@@ -393,17 +423,18 @@ function adapt(orig,d,m){const sets=x=>x.ex.reduce((a,e)=>a+e.s,0);
  while(days.length<d){const i=days.reduce((b,y,k)=>y.ex.length>days[b].ex.length?k:b,0),y=days[i];if(y.ex.length<2)break;
   days.splice(i+1,0,{name:y.name+' (part 2)',ex:y.ex.splice(Math.ceil(y.ex.length/2))});y.name+=' (part 1)'}
  days.forEach(x=>x.ex=fit(x.ex,m));
- const sl={1:[0],2:[0,3],3:[0,2,4],4:[0,1,3,4],5:[0,1,2,3,4],6:[0,1,2,3,4,5]}[days.length]||[0,1,2,3,4,5],plan=Array(7).fill(null);
+ const sl=slotsFor(days.length,busy),plan=Array(7).fill(null);
  days.forEach((x,i)=>plan[sl[i]]=x);return plan}
 let AD=null;
 function adaptCard(){const pl=S.plan.filter(Boolean),dd=S.imp?[2,3,4,5,6]:[3,4,5,6],mm=S.imp?[20,30,45,60,75,90]:[30,45,60,75],mx=Math.max(...pl.map(x=>est(x.ex)));
  AD={d:pl.length,m:S.imp?(S.am||mm.reduce((b,v)=>Math.abs(v-mx)<Math.abs(b-mx)?v:b)):(S.p.len||60)};
  const ch=(id,a,k)=>`<div class='seg' id='${id}'>${a.map(v=>`<button type='button' data-v='${v}' class='${v==AD[k]?'on':''}'>${v}</button>`).join('')}</div>`;
- return `<h2>Change your schedule</h2><div class='card'><p class='mu' style='margin-bottom:10px'>Fewer days or less time? Your plan is rearranged to fit${S.imp?', keeping every muscle group covered where it can':''}.</p><label>Days per week</label>${ch('ad1',dd,'d')}<label>Minutes per workout</label>${ch('ad2',mm,'m')}<button class='pri' id='ad' style='width:100%'>Apply</button>${S.imp?`<button class='ghost' id='ro' style='width:100%;margin-top:8px'>Restore my original plan</button>`:`<button class='ghost' id='io' style='width:100%;margin-top:8px'>Import my own workouts instead</button>`}</div>`}
+ return `<h2>Change your schedule</h2><div class='card'><p class='mu' style='margin-bottom:10px'>Fewer days or less time? Your plan is rearranged to fit${S.imp?', keeping every muscle group covered where it can':''}.</p><label>Days per week</label>${ch('ad1',dd,'d')}<label>Minutes per workout</label>${ch('ad2',mm,'m')}<button class='pri' id='ad' style='width:100%'>Apply</button><button class='ghost' id='ep' style='width:100%;margin-top:8px'>Edit exercises and days</button>${S.imp?`<button class='ghost' id='ro' style='width:100%;margin-top:8px'>Restore my original plan</button>`:`<button class='ghost' id='io' style='width:100%;margin-top:8px'>Import my own workouts instead</button>`}</div>`}
 function adaptBind(){const sg=(id,k)=>{const el=$(id);el.onclick=e=>{e.stopPropagation();const b=e.target.closest('button');if(!b)return;AD[k]=+b.dataset.v;el.querySelectorAll('button').forEach(x=>x.classList.toggle('on',x==b))}};sg('#ad1','d');sg('#ad2','m');
- $('#ad').onclick=()=>{if(S.imp){const o=S.orig||S.plan;S.orig=o;S.plan=adapt(o,AD.d,AD.m);S.am=AD.m}else{S.p.days=AD.d;S.p.len=AD.m;S.plan=buildPlan(S.p)}save();planView()};
+ $('#ad').onclick=()=>{if(S.imp){const o=S.orig||S.plan;S.orig=o;S.plan=adapt(o,AD.d,AD.m,S.p.busy);S.am=AD.m}else{S.p.days=AD.d;S.p.len=AD.m;S.plan=buildPlan(S.p)}save();planView()};
  if($('#ro'))$('#ro').onclick=()=>{S.plan=JSON.parse(JSON.stringify(S.orig||S.plan));S.am=0;save();planView()};
- if($('#io'))$('#io').onclick=()=>{tab='imp';render()}}
+ if($('#io'))$('#io').onclick=()=>{tab='imp';render()};
+ $('#ep').onclick=()=>{P=JSON.parse(JSON.stringify(S.p));OB={i:0,ret:0};PL=JSON.parse(JSON.stringify(S.plan));NFS=null;ADI=-1;EDITING=1;reveal(1);scrollTo(0,0)}}
 /* ---- Health Insights ---- */
 const HL=()=>S.hl||(S.hl=[]),CK=()=>S.ck||(S.ck=[]);
 const HM={sleep:['Sleep','h'],rhr:['Resting heart rate','bpm'],steps:['Steps',''],exmin:['Exercise','min'],active:['Active energy','kcal'],hrv:['HRV','ms'],stand:['Stand hours','h'],dist:['Distance','km']};
